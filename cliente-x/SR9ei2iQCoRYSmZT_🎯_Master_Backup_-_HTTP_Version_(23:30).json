@@ -1,0 +1,281 @@
+{
+  "updatedAt": "2026-03-03T01:37:43.362Z",
+  "createdAt": "2026-03-02T23:05:04.738Z",
+  "id": "SR9ei2iQCoRYSmZT",
+  "name": "🎯 Master Backup - HTTP Version (23:30)",
+  "active": false,
+  "isArchived": false,
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 23 * * *"
+            }
+          ]
+        }
+      },
+      "name": "Agendamento Diario",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -1376,
+        192
+      ],
+      "notesInFlow": true,
+      "id": "daa8ce92-3153-48bc-93af-1c917633252f",
+      "notes": "Roda todos os dias às 23:30"
+    },
+    {
+      "parameters": {
+        "filters": {},
+        "requestOptions": {}
+      },
+      "name": "Buscar Todos os Fluxos",
+      "type": "n8n-nodes-base.n8n",
+      "typeVersion": 1,
+      "position": [
+        -1152,
+        192
+      ],
+      "id": "d67fcb35-4f15-4b76-936b-4318709ba6a5",
+      "credentials": {
+        "n8nApi": {
+          "id": "bDkMKRrGDlhiUwcl",
+          "name": "Backups"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Passo 1: Pegar a data e hora de exatamente 24 horas atrás\nconst ontem = new Date();\nontem.setDate(ontem.getDate() - 1);\n\n// Passo 2: Filtrar a lista de fluxos que recebemos do nó anterior\nreturn $input.all().filter(item => {\n  const dataAtualizacao = new Date(item.json.updatedAt);\n  return dataAtualizacao > ontem;\n});"
+      },
+      "name": "Filtrar Alterados",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -928,
+        192
+      ],
+      "notesInFlow": true,
+      "id": "fc25ce07-2df7-4f86-8326-85df192f0ecc",
+      "notes": "Mantém apenas os alterados nas últimas 24h"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "file",
+        "operation": "get",
+        "owner": {
+          "__rl": true,
+          "value": "asanabalada",
+          "mode": ""
+        },
+        "repository": {
+          "__rl": true,
+          "value": "backups",
+          "mode": ""
+        },
+        "filePath": "={{ 'cliente-x/' + $json.id + '_' + $json.name.replace(/\\s+/g, '_') + '.json' }}",
+        "additionalParameters": {}
+      },
+      "name": "Verificar se Existe",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1,
+      "position": [
+        -720,
+        192
+      ],
+      "notesInFlow": true,
+      "id": "2884e582-a5b6-4c2a-aeab-4d6615bff549",
+      "webhookId": "eed2e3a3-c9ac-4de2-806a-6d0fb50f22bd",
+      "credentials": {
+        "githubOAuth2Api": {
+          "id": "FnwUu4CrnROouTyU",
+          "name": "GitHub account"
+        }
+      },
+      "onError": "continueRegularOutput",
+      "notes": "Tenta baixar o arquivo do GitHub"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.error != undefined }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "name": "Arquivo é Novo?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -496,
+        192
+      ],
+      "notesInFlow": true,
+      "id": "ea8342c8-5709-44ad-929f-610f0b8fa9af",
+      "notes": "Verifica se deu erro ao baixar"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "file",
+        "owner": {
+          "__rl": true,
+          "value": "asanabalada",
+          "mode": ""
+        },
+        "repository": {
+          "__rl": true,
+          "value": "backups",
+          "mode": ""
+        },
+        "filePath": "={{ 'cliente-x/' + $('Filtrar Alterados').item.json.id + '_' + $('Filtrar Alterados').item.json.name.replace(/\\s+/g, '_') + '.json' }}",
+        "fileContent": "={{ JSON.stringify($('Filtrar Alterados').item.json, null, 2) }}",
+        "commitMessage": "={{ 'Backup automático (Criando): ' + $('Filtrar Alterados').item.json.name }}"
+      },
+      "name": "Criar no GitHub",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1,
+      "position": [
+        -272,
+        80
+      ],
+      "id": "ac1d336a-9c4b-4cd7-8e11-589519e2e7a5",
+      "webhookId": "e7065dca-743b-4464-a71c-6976cf1f3b5b",
+      "credentials": {
+        "githubOAuth2Api": {
+          "id": "FnwUu4CrnROouTyU",
+          "name": "GitHub account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "resource": "file",
+        "operation": "edit",
+        "owner": {
+          "__rl": true,
+          "value": "asanabalada",
+          "mode": ""
+        },
+        "repository": {
+          "__rl": true,
+          "value": "backups",
+          "mode": ""
+        },
+        "filePath": "={{ 'cliente-x/' + $('Filtrar Alterados').item.json.id + '_' + $('Filtrar Alterados').item.json.name.replace(/\\s+/g, '_') + '.json' }}",
+        "fileContent": "={{ JSON.stringify($('Filtrar Alterados').item.json, null, 2) }}",
+        "commitMessage": "={{ 'Backup automático (Atualizando): ' + $('Filtrar Alterados').item.json.name }}"
+      },
+      "name": "Editar no GitHub",
+      "type": "n8n-nodes-base.github",
+      "typeVersion": 1,
+      "position": [
+        -272,
+        288
+      ],
+      "id": "f2544a7f-ce55-4a5b-83c6-3452a4b38694",
+      "webhookId": "cbda8998-9b3a-4b18-97c6-a7ee293648c4",
+      "credentials": {
+        "githubOAuth2Api": {
+          "id": "FnwUu4CrnROouTyU",
+          "name": "GitHub account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Agendamento Diario": {
+      "main": [
+        [
+          {
+            "node": "Buscar Todos os Fluxos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Buscar Todos os Fluxos": {
+      "main": [
+        [
+          {
+            "node": "Filtrar Alterados",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filtrar Alterados": {
+      "main": [
+        [
+          {
+            "node": "Verificar se Existe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Verificar se Existe": {
+      "main": [
+        [
+          {
+            "node": "Arquivo é Novo?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Arquivo é Novo?": {
+      "main": [
+        [
+          {
+            "node": "Criar no GitHub",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Editar no GitHub",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "pinData": {},
+  "versionId": "ad58ab46-3091-40c5-b592-57a44834a8d0",
+  "activeVersionId": null,
+  "triggerCount": 0,
+  "shared": [
+    {
+      "updatedAt": "2026-03-02T23:05:04.738Z",
+      "createdAt": "2026-03-02T23:05:04.738Z",
+      "role": "workflow:owner",
+      "workflowId": "SR9ei2iQCoRYSmZT",
+      "projectId": "v0LdrnPHSqH3q9P1"
+    }
+  ],
+  "activeVersion": null,
+  "tags": []
+}
